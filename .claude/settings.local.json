@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "PowerShell(Get-ChildItem -Recurse \"C:\\\\Users\\\\LENOVO\\\\Documents\\\\bluettoth projet\" | Where-Object { -not $_.PSIsContainer } | Select-Object -ExpandProperty FullName)"
+      "PowerShell(Get-ChildItem -Recurse \"C:\\\\Users\\\\LENOVO\\\\Documents\\\\bluettoth projet\" | Where-Object { -not $_.PSIsContainer } | Select-Object -ExpandProperty FullName)",
+      "Skill(artifact-design)",
+      "Artifact"
     ]
   }
 }
