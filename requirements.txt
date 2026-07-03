@@ -1,0 +1,111 @@
+==============================================================
+ Virtual A2DP Source — Setup Requirements
+ Target: Windows 10/11 x64
+ Role:   PC = A2DP SOURCE  |  B203 headset = A2DP SINK
+==============================================================
+
+──────────────────────────────────────────────────────────────
+1. IDE — Visual Studio 2022 Community (free)
+──────────────────────────────────────────────────────────────
+Download: https://visualstudio.microsoft.com/vs/community/
+
+During install, select these workloads/components:
+  [x] Desktop development with C++
+      Includes MSVC compiler, STL, Windows headers
+  [x] Windows 11 SDK (10.0.22621.0)
+      — or Windows 10 SDK (10.0.19041.0) minimum
+  [x] C++ CMake tools for Windows
+      (bundled in the C++ workload, tick it explicitly)
+
+──────────────────────────────────────────────────────────────
+2. Build tools (most come with Visual Studio)
+──────────────────────────────────────────────────────────────
+  CMake  >= 3.20   (bundled with VS, or https://cmake.org)
+  Git                https://git-scm.com/download/win
+  Ninja  (optional, faster builds — bundled with VS)
+
+──────────────────────────────────────────────────────────────
+3. Windows SDK libraries used (no extra install needed)
+──────────────────────────────────────────────────────────────
+  These ship with the Windows SDK you selected above:
+
+  ws2_32.lib        Winsock2 (AF_BTH sockets)
+  Bthprops.lib      BluetoothFindFirstDevice / pairing APIs
+  ole32.lib         COM initialisation (required by WASAPI)
+  avrt.lib          AvSetMmThreadCharacteristics (audio priority)
+  mmdevapi.lib      WASAPI — IAudioClient / IAudioCaptureClient
+
+──────────────────────────────────────────────────────────────
+4. Third-party library: SBC encoder  *** REQUIRED ***
+──────────────────────────────────────────────────────────────
+The project encodes PCM audio to SBC before sending to B203.
+Choose ONE of the options below:
+
+  ── Option A: vcpkg + ffmpeg  (easiest on Windows) ──────────
+  ffmpeg ships a working SBC encoder (libavcodec).
+  Steps:
+    git clone https://github.com/microsoft/vcpkg
+    cd vcpkg
+    bootstrap-vcpkg.bat
+    vcpkg install ffmpeg:x64-windows
+    vcpkg integrate install
+  Then in CMakeLists.txt add:
+    find_package(FFMPEG REQUIRED)
+    target_link_libraries(VirtualA2DP PRIVATE avcodec avutil)
+
+  ── Option B: libsbc from BlueZ  (most spec-correct) ────────
+  The reference SBC implementation used by Linux Bluetooth.
+  Steps:
+    Install WSL2 (Ubuntu 22.04 recommended)
+    In WSL: sudo apt install libtool autoconf gcc-mingw-w64
+    git clone https://git.kernel.org/pub/scm/bluetooth/bluez.git
+    cd bluez/sbc
+    Cross-compile for Windows with mingw64 toolchain
+    Copy sbc.h + libsbc.a into project third_party/sbc/
+
+  Recommendation: Start with Option A (vcpkg/ffmpeg) to get
+  something running quickly; switch to Option B if you need
+  tighter control over the codec internals later.
+
+──────────────────────────────────────────────────────────────
+5. Debugging tools  (strongly recommended)
+──────────────────────────────────────────────────────────────
+  Wireshark >= 4.0 + USBPcap
+    https://www.wireshark.org/download/
+    Lets you decode real AVDTP negotiation traffic byte-by-byte.
+    Install USBPcap when prompted during Wireshark setup.
+
+  Android phone (for HCI snoop log)
+    Enable: Developer Options → Bluetooth HCI snoop log
+    After connecting phone to B203, pull the log from:
+      /sdcard/Android/data/com.android.bluetooth/files/btsnooplog
+    Open in Wireshark — gives you a perfect reference capture
+    of a working AVDTP negotiation to diff against yours.
+
+──────────────────────────────────────────────────────────────
+6. First build steps (after installing everything above)
+──────────────────────────────────────────────────────────────
+  Open "Developer Command Prompt for VS 2022"
+  cd "C:\Users\LENOVO\Documents\bluettoth projet"
+  cmake -B build -G "Visual Studio 17 2022" -A x64
+  cmake --build build --config Debug
+  build\Debug\VirtualA2DP.exe
+
+──────────────────────────────────────────────────────────────
+7. Known friction points to expect
+──────────────────────────────────────────────────────────────
+  - Windows' built-in A2DP source driver may compete for the
+    B203 connection. If connect() fails with WSAEADDRINUSE or
+    the headset immediately drops: go to Device Manager →
+    Bluetooth → B203 → Properties → Driver tab → Disable the
+    Microsoft A2DP driver. Re-enable when not testing.
+
+  - Pairing in Windows Settings is required BEFORE the socket
+    connect() will succeed. The B203 must be "paired" (not just
+    "discovered") — verify the blue LED pattern on the headset.
+
+  - Raw Bluetooth sockets (AF_BTH) require the app to run as
+    a normal user on Windows 10/11 — no admin needed unless
+    you hit driver conflicts.
+
+==============================================================
